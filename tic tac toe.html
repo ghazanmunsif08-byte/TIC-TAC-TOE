@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tic-Tac-Toe Game</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+    }
+
+    h1 {
+      color: #58a6ff;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-template-rows: repeat(3, 100px);
+      gap: 5px;
+      margin: 20px 0;
+    }
+
+    .cell {
+      background: #161b22;
+      border: 2px solid #30363d;
+      font-size: 2.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    .cell:hover {
+      background: #21262d;
+    }
+
+    .winner {
+      background: #238636 !important;
+      color: #fff !important;
+    }
+
+    #status {
+      margin: 10px 0;
+      font-size: 1.2rem;
+    }
+
+    .scoreboard {
+      margin: 15px 0;
+      padding: 10px 15px;
+      border: 1px solid #30363d;
+      border-radius: 8px;
+      background: #161b22;
+      text-align: center;
+    }
+
+    .scoreboard p {
+      margin: 5px 0;
+    }
+
+    button {
+      background: #58a6ff;
+      color: #0d1117;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.3s ease;
+      margin: 5px;
+    }
+
+    button:hover {
+      background: #1f6feb;
+    }
+
+    .mode-select {
+      margin-bottom: 15px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>Tic-Tac-Toe</h1>
+  
+  <div class="mode-select">
+    <button onclick="setMode('two')">👥 Two Players</button>
+    <button onclick="setMode('ai', 'easy')">🤖 Easy AI</button>
+    <button onclick="setMode('ai', 'medium')">🤖 Medium AI</button>
+    <button onclick="setMode('ai', 'hard')">🤖 Hard AI</button>
+  </div>
+
+  <div class="board" id="board"></div>
+  <p id="status">Select a mode to start</p>
+
+  <!-- 🎯 Scoreboard -->
+  <div class="scoreboard">
+    <p>🏆 Player Wins: <span id="playerScore">0</span></p>
+    <p>🤖 Computer Wins: <span id="computerScore">0</span></p>
+    <p>😮 Draws: <span id="draws">0</span></p>
+  </div>
+
+  <div>
+    <button onclick="newRound()">🔄 New Game</button>
+    <button onclick="resetScores()">🗑️ Reset Scores</button>
+  </div>
+
+  <script>
+    const board = document.getElementById("board");
+    const statusText = document.getElementById("status");
+    const playerScoreEl = document.getElementById("playerScore");
+    const computerScoreEl = document.getElementById("computerScore");
+    const drawsEl = document.getElementById("draws");
+
+    let currentPlayer = "X";
+    let gameActive = false;
+    let gameState = ["", "", "", "", "", "", "", "", ""];
+    let mode = null; 
+    let aiLevel = null; 
+
+    // Score tracking
+    let playerScore = 0;
+    let computerScore = 0;
+    let draws = 0;
+
+    const winningConditions = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    function createBoard() {
+      board.innerHTML = "";
+      gameState.forEach((cell, index) => {
+        const cellElement = document.createElement("div");
+        cellElement.classList.add("cell");
+        cellElement.dataset.index = index;
+        cellElement.innerText = cell;
+        cellElement.addEventListener("click", handleCellClick);
+        board.appendChild(cellElement);
+      });
+    }
+
+    function setMode(selectedMode, level = null) {
+      mode = selectedMode;
+      aiLevel = level;
+      newRound();
+      if (mode === "two") {
+        statusText.innerText = "Player X's turn";
+      } else {
+        statusText.innerText = `You are X, Computer is O (${aiLevel.toUpperCase()})`;
+      }
+      gameActive = true;
+    }
+
+    function handleCellClick(e) {
+      const index = e.target.dataset.index;
+      if (gameState[index] !== "" || !gameActive) return;
+
+      gameState[index] = currentPlayer;
+      e.target.innerText = currentPlayer;
+
+      if (checkWinner()) {
+        highlightWinner(currentPlayer);
+        statusText.innerText = `🎉 Player ${currentPlayer} Wins!`;
+        updateScore(currentPlayer);
+        gameActive = false;
+      } else if (!gameState.includes("")) {
+        statusText.innerText = "😮 It's a Draw!";
+        updateScore("draw");
+        gameActive = false;
+      } else {
+        if (mode === "two") {
+          currentPlayer = currentPlayer === "X" ? "O" : "X";
+          statusText.innerText = `Player ${currentPlayer}'s turn`;
+        } else if (mode === "ai") {
+          currentPlayer = "O";
+          statusText.innerText = "🤖 Computer's turn...";
+          setTimeout(computerMove, 500);
+        }
+      }
+    }
+
+    function computerMove() {
+      let move;
+      if (aiLevel === "easy") {
+        move = randomMove();
+      } else if (aiLevel === "medium") {
+        move = mediumMove();
+      } else if (aiLevel === "hard") {
+        move = minimax(gameState, "O").index;
+      }
+
+      if (move != null) {
+        gameState[move] = "O";
+        board.children[move].innerText = "O";
+      }
+
+      if (checkWinner()) {
+        highlightWinner("O");
+        statusText.innerText = "🤖 Computer Wins!";
+        updateScore("O");
+        gameActive = false;
+      } else if (!gameState.includes("")) {
+        statusText.innerText = "😮 It's a Draw!";
+        updateScore("draw");
+        gameActive = false;
+      } else {
+        currentPlayer = "X";
+        statusText.innerText = "Your turn";
+      }
+    }
+
+    // Easy AI = random
+    function randomMove() {
+      let available = gameState.map((v, i) => v === "" ? i : null).filter(v => v !== null);
+      return available[Math.floor(Math.random() * available.length)];
+    }
+
+    // Medium AI = win/block else random
+    function mediumMove() {
+      for (let combo of winningConditions) {
+        let [a,b,c] = combo;
+        let values = [gameState[a], gameState[b], gameState[c]];
+        if (values.filter(v => v === "O").length === 2 && values.includes("")) {
+          return combo[values.indexOf("")];
+        }
+      }
+      for (let combo of winningConditions) {
+        let [a,b,c] = combo;
+        let values = [gameState[a], gameState[b], gameState[c]];
+        if (values.filter(v => v === "X").length === 2 && values.includes("")) {
+          return combo[values.indexOf("")];
+        }
+      }
+      return randomMove();
+    }
+
+    // Hard AI (Minimax)
+    function minimax(state, player) {
+      const availSpots = state.map((v,i)=> v===""?i:null).filter(v=>v!==null);
+
+      if (checkWinnerFor(state, "X")) return {score: -10};
+      if (checkWinnerFor(state, "O")) return {score: 10};
+      if (availSpots.length === 0) return {score: 0};
+
+      let moves = [];
+      for (let i of availSpots) {
+        let move = {};
+        move.index = i;
+        state[i] = player;
+
+        if (player === "O") {
+          let result = minimax(state, "X");
+          move.score = result.score;
+        } else {
+          let result = minimax(state, "O");
+          move.score = result.score;
+        }
+
+        state[i] = "";
+        moves.push(move);
+      }
+
+      let bestMove;
+      if (player === "O") {
+        let bestScore = -Infinity;
+        moves.forEach((m, i) => {
+          if (m.score > bestScore) {
+            bestScore = m.score;
+            bestMove = i;
+          }
+        });
+      } else {
+        let bestScore = Infinity;
+        moves.forEach((m, i) => {
+          if (m.score < bestScore) {
+            bestScore = m.score;
+            bestMove = i;
+          }
+        });
+      }
+      return moves[bestMove];
+    }
+
+    function checkWinner() {
+      return winningConditions.some(condition => 
+        condition.every(index => gameState[index] === currentPlayer)
+      );
+    }
+
+    function checkWinnerFor(state, player) {
+      return winningConditions.some(condition => 
+        condition.every(index => state[index] === player)
+      );
+    }
+
+    function highlightWinner(player) {
+      for (let combo of winningConditions) {
+        if (combo.every(i => gameState[i] === player)) {
+          combo.forEach(i => board.children[i].classList.add("winner"));
+        }
+      }
+    }
+
+    function updateScore(winner) {
+      if (winner === "X") {
+        playerScore++;
+        playerScoreEl.innerText = playerScore;
+      } else if (winner === "O") {
+        computerScore++;
+        computerScoreEl.innerText = computerScore;
+      } else if (winner === "draw") {
+        draws++;
+        drawsEl.innerText = draws;
+      }
+    }
+
+    function newRound() {
+      currentPlayer = "X";
+      gameActive = true;
+      gameState = ["", "", "", "", "", "", "", "", ""];
+      createBoard();
+      statusText.innerText = mode ? 
+        (mode === "two" ? "Player X's turn" : `You are X, Computer is O (${aiLevel.toUpperCase()})`) 
+        : "Select a mode to start";
+    }
+
+    function resetScores() {
+      playerScore = 0;
+      computerScore = 0;
+      draws = 0;
+      playerScoreEl.innerText = 0;
+      computerScoreEl.innerText = 0;
+      drawsEl.innerText = 0;
+      statusText.innerText = "Scores reset! Start a new game 🎮";
+      newRound();
+    }
+
+    createBoard();
+  </script>
+</body>
+</html>
